@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+  SOCIAL SHARE CARD (1200x630) — not a published page (underscore prefix, like _template.html).
+  HOW TO TURN THIS INTO THE IMAGE:
+    1) Open this file in Chrome.
+    2) F12 → toggle device toolbar (Ctrl+Shift+M) → set a custom size of 1200 x 630.
+    3) In the devtools "..." menu choose "Capture screenshot" (or screenshot the card element).
+    4) Save it as:  blog/images/ask-your-business-og.jpg
+       (that exact path is what the post's og:image tag points to.)
+  Self-contained (no external CSS) so the screenshot always renders the same.
+-->
+<head>
+<meta charset="UTF-8"/>
+<title>OG card — Ask Your Business</title>
+<style>
+  html,body{margin:0;background:#05080f;display:grid;place-items:center;min-height:100vh;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;}
+  .og{
+    position:relative; width:1200px; height:630px; overflow:hidden; box-sizing:border-box;
+    background:#0b1020; color:#e7ecf7; padding:72px 80px;
+    display:flex; flex-direction:column; justify-content:space-between;
+  }
+  .og::before{
+    content:""; position:absolute; inset:-30% -10% auto -10%; height:620px; pointer-events:none;
+    background:
+      radial-gradient(55% 55% at 72% 18%, rgba(155,140,255,.30), transparent 70%),
+      radial-gradient(45% 45% at 16% 6%,  rgba(110,168,255,.26), transparent 70%);
+  }
+  .top{position:relative; display:flex; align-items:center; gap:16px}
+  .mark{
+    width:56px; height:56px; border-radius:14px;
+    background:linear-gradient(135deg,#6ea8ff,#9b8cff);
+    display:grid; place-items:center; color:#0b1020; font-weight:800; font-size:26px;
+  }
+  .brand{font-weight:700; font-size:28px; letter-spacing:-.01em}
+  .mid{position:relative; display:flex; flex-direction:column; gap:24px}
+  .eyebrow{
+    align-self:flex-start; font-size:15px; letter-spacing:.18em; text-transform:uppercase;
+    color:#6ea8ff; border:1px solid #263258; padding:8px 16px; border-radius:999px;
+  }
+  .headline{
+    margin:0; font-size:74px; line-height:1.05; font-weight:800; letter-spacing:-.02em; color:#fff;
+  }
+  .headline .accent{
+    background:linear-gradient(100deg,#6ea8ff,#9b8cff);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+  }
+  .sub{margin:0; font-size:27px; line-height:1.4; color:#9aa6c4; max-width:920px}
+  .foot{position:relative; display:flex; justify-content:space-between; align-items:center;
+    color:#9aa6c4; font-size:20px}
+  .foot .url{color:#e7ecf7; font-weight:600}
+</style>
+</head>
+<body>
+  <div class="og">
+    <div class="top">
+      <div class="mark">R</div>
+      <div class="brand">RivendellAI</div>
+    </div>
+
+    <div class="mid">
+      <span class="eyebrow">AI, done safely</span>
+      <h1 class="headline">Powerful on the inside.<br/><span class="accent">Caged at the door.</span></h1>
+      <p class="sub">How we added AI to a multi-tenant platform — without handing over the keys.</p>
+    </div>
+
+    <div class="foot">
+      <span>The RivendellAI blog</span>
+      <span class="url">rivendellainc.com</span>
+    </div>
+  </div>
+</body>
+</html>

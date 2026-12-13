@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Ask Your Business: Adding AI to ProSale Without Handing Over the Keys — RivendellAI</title>
+<meta name="description" content="How we added a conversational AI assistant to an estate-sale platform — one that reads real numbers, never invents them, and can't see another customer's data."/>
+<link rel="stylesheet" href="../blog.css"/>
+</head>
+<body>
+<header><div class="wrap nav">
+  <a class="brand" href="/"><span class="mark">R</span> RivendellAI</a>
+  <span class="spacer"></span>
+  <a class="link" href="/#services">What we do</a>
+  <a class="link" href="/#work">Our work</a>
+  <a class="link" href="/blog/">Blog</a>
+  <a class="btn btn-ghost" href="/#contact">Get in touch</a>
+</div></header>
+<article class="post"><div class="wrap post-wrap">
+  <a class="back" href="/blog/">← All posts</a>
+  <div class="post-meta"><time>December 13, 2026</time><span class="cat">AI</span></div>
+  <h1>Ask Your Business: Adding AI to ProSale Without Handing Over the Keys</h1>
+
+  <div class="prose">
+<h4>We spent two years making ProSale's architecture boring. This is the post where that pays off.</h4>
+
+<p>If you've followed this blog, you've watched us do a lot of unglamorous work on ProSale — consolidating sixteen separate databases into one, tearing out a message bus that nobody could fully trace, and untangling a frontend that needed thirty files to change a button. None of it demos well. You can't put "we deleted the event bus" on a slide and get applause.</p>
+
+<p>But here's the thing about boring, intentional architecture: it's what lets you do the exciting stuff <em>safely</em>. This post is about the exciting stuff. We added AI to ProSale — a conversational assistant that owners can just talk to about their business. And the reason we could build it quickly, and sleep at night afterward, is almost entirely because of the boring work that came first.</p>
+
+<h3>What we built</h3>
+
+<p>Two things, really, built on the same foundation.</p>
+
+<p>The first is <strong>"Ask Your Business"</strong> — a chat box on the dashboard. An estate-sale owner can type the way they'd talk to a bookkeeper: <em>"How did we do last month?"</em>, <em>"What was my best sale?"</em>, <em>"How many items are left in inventory?"</em> It answers in seconds, in plain English, using their real sales and inventory.</p>
+
+<p>The second, which we shipped this month, is <strong>"Ask the Platform"</strong> — the same idea, one level up, for owners who run <em>several</em> companies (franchise and corporate accounts). They can ask across everything they manage at once: <em>"How are my companies performing this month?"</em>, <em>"Which of them are behind on billing?"</em>, <em>"What plan is each one on?"</em>, <em>"Any open support tickets?"</em> No switching between accounts, no reports to run.</p>
+
+<p>Under the hood both use Claude (running on AWS Bedrock) with tool use — the model doesn't free-associate about your business, it <em>calls tools</em> that fetch real figures and then explains them.</p>
+
+<h3>Why the boring work mattered</h3>
+
+<p>A conversational assistant is only as good as the data it can reach, and only as trustworthy as the way it reaches it. This is exactly where the earlier modernization paid off.</p>
+
+<p>Because we'd already consolidated ProSale onto a single database and built a clean set of reporting endpoints that return <em>pre-computed</em> numbers — monthly summaries, sales rollups, activity feeds — the AI didn't need any new data plumbing. It didn't need direct database access. It certainly didn't need to write its own SQL. We pointed it at the same trustworthy numbers the rest of the product already uses, and let it narrate them.</p>
+
+<p>That's the core design decision, and we made it deliberately: <strong>the AI is a thin narrator over numbers we already trust, not a raw oracle with a database connection.</strong></p>
+
+<h3>The temptation we skipped</h3>
+
+<p>The flashy version of this feature is "let the AI write SQL against your database." It demos beautifully. It's also a bad idea for a product with real customers and real multi-tenant data.</p>
+
+<p>Text-to-SQL quietly gets aggregates wrong in ways a user can't catch — a slightly off join, a missing filter, and the number looks authoritative but isn't. Worse, in a system where every row belongs to a different customer, one missing <code>WHERE company = ?</code> is a data breach. We didn't want a feature whose correctness and whose security both depended on a language model getting a query exactly right every single time.</p>
+
+<p>So we didn't. Instead the model gets a small, curated set of read-only tools — "get this month's sales summary," "search inventory," "get the company roster with billing status" — each of which wraps an endpoint we'd already built, tested, and trusted. And we gave it two hard rules it can't break:</p>
+
+<ul>
+<li><p><strong>Never invent a number.</strong> The monthly recap runs through a guard that checks every figure in the model's answer against the actual data — if it ever cites a number that isn't in the source, we throw the answer away and fall back to a plain template. The assistant is allowed to be conversational; it is not allowed to be creative with your revenue.</p></li>
+<li><p><strong>Never pick whose data it sees.</strong> This is the important one.</p></li>
+</ul>
+
+<h3>The hard part: an AI that can't leak your data</h3>
+
+<p>Here's the subtle risk in a multi-tenant AI. To answer "how are my companies doing," the assistant needs broad read access — in practice it authenticates to the back end as a trusted service that <em>can</em> read any customer's numbers. That power has to exist for the feature to work. So the entire question of safety comes down to: <em>who decides which slice of data a given conversation is allowed to touch?</em></p>
+
+<p>The answer we settled on: not the model, and not the browser. The <strong>server</strong> decides, from the user's identity, before any tool runs.</p>
+
+<p>When you open the chat, the scope of the conversation — the whole platform, one company, or one corporate group — is resolved from your authentication token and then <em>bound</em> to every tool call for that turn. The model is never handed a knob labelled "which company?" that it could turn. A franchise owner is pinned to their own companies the moment their request arrives; if they (or anything acting as them) asked for the platform-wide view or a competitor's corporate group, the server simply refuses. The model's job is to choose <em>what to ask</em> ("get me the billing status"); the server decides <em>whose</em>, every time.</p>
+
+<p>It's a small amount of code — a guard that reads a claim from a token and a handful of checks. But it's the load-bearing wall of the whole feature. The AI is powerful on the inside and caged at the door, and the cage is enforced in the one place that can actually see who's asking.</p>
+
+<h3>No vector database, either</h3>
+
+<p>One more thing we deliberately didn't reach for: a vector database. There's a reflex right now to answer every "add AI" request with embeddings and semantic search. But ProSale's questions are about <em>its own structured numbers</em> — sales, orders, tiers, balances — not about searching a sea of documents. The right tool for "what was my total last month" is a query that already exists, not a similarity search. We used retrieval where it fits (and we have document-intelligence work on the roadmap where it genuinely does), and we left it out where it would have been architecture cosplay.</p>
+
+<h3>Why this matters</h3>
+
+<p>The lesson we keep relearning on ProSale is that the interesting features ride on the unglamorous ones. We could add a trustworthy AI assistant in weeks — not months — specifically because we'd already paid down the data architecture. One database to read. Clean endpoints to call. A clear notion of who a request belongs to. Drop a language model onto a foundation like that and it becomes genuinely useful. Drop one onto a tangle of sixteen databases and a ghost-ridden message bus, and you get a very confident liar.</p>
+
+<p>AI didn't let us skip the engineering. It rewarded the engineering we'd already done.</p>
+
+<h3>Closing thoughts</h3>
+
+<p>We're early here, and we like it that way. The assistant ships with a deliberate humility — it reads, it narrates, it refuses to guess, and it only ever sees the data the person in front of it is allowed to see. From that honest baseline, it gets more capable every time we add a tool.</p>
+
+<p>We've already put the same philosophy to work elsewhere in ProSale. When you bulk-import photos of an estate's contents, a vision model does the first pass of cataloguing them — suggesting a title, description, category, and price for each item — and a person reviews and approves before anything goes live. Thousands of unknown objects is exactly the kind of heavy, repetitive first pass AI should take off a human's plate, as long as the human stays in the loop and the model never pretends to be more certain than it is.</p>
+
+<p>What's next is pointing the same approach at paperwork — reading receipts and documents and turning them into structured expenses — so the numbers the assistant narrates get richer still. Same rules every time: do the tedious first pass, keep a person in the loop, and never guess.</p>
+
+<p>If you're trying to add AI to a real product with real customers — and you're wondering how to do it without betting the business on a model's good behavior — that's exactly the kind of problem we like. <a href="/#contact">Come talk to us.</a></p>
+  </div>
+
+  <hr class="rule"/>
+  <div class="post-cta">
+    <a class="btn btn-ghost" href="/blog/">← Back to the blog</a>
+    <a class="btn btn-primary" href="/#contact">Work with us</a>
+  </div>
+</div></article>
+<footer><div class="wrap foot">
+  <div class="brand"><span class="mark">R</span> RivendellAI&nbsp;Inc</div>
+  <div>© <span id="yr">2026</span> RivendellAI Inc · <a href="/">rivendellainc.com</a></div>
+</div></footer>
+<script>document.getElementById('yr').textContent=new Date().getFullYear();</script>
+</body></html>
